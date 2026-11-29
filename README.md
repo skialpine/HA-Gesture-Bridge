@@ -108,7 +108,9 @@ For a device outside automatic support, **Customize LED mappings (advanced)** pr
 
 ## Updates and troubleshooting
 
-Install Marketplace updates and restart HA. Existing controls normally keep their entity IDs and assignments.
+To upgrade from `v0.1.4-beta.1`, install the `v0.1.4` update from **Settings → Updates** and restart Home Assistant. Keep the existing integration entry so your configured controls, event entity IDs, and linked loads carry forward.
+
+If you renamed a linked load in Home Assistant and an existing Control4 driver still points to its old name, reselect the load in **Device Setup**.
 
 - **Integration missing:** restart HA, refresh the browser and search under Add integration. For a manual install, check the folder path above.
 - **No buttons detected:** check the physical device’s HA integration and enable its event entities or scene reporting. Automatic discovery needs event entities or supported physical device triggers. [Source support and advanced configuration](docs/sources.md) covers exceptions.
