@@ -118,5 +118,3 @@ If you renamed a linked load in Home Assistant and an existing Control4 driver s
   **Device Setup**. If the driver reports a disconnected Home Assistant server,
   check the **Home Assistant Connection** in Composer. For a Control4 light,
   check the corresponding **Control Link**.
-
-Based on [DeviceSide/DeviceSide](https://github.com/DeviceSide/DeviceSide) by jasonmx and its contributors. See [credits](UPSTREAM.md) and [LICENSE](LICENSE).
