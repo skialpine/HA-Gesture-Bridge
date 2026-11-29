@@ -1,12 +1,6 @@
 # HA Gesture Bridge
 
-Normalize physical switch, dimmer and remote gestures into one Home Assistant event entity per control. Use the events in HA automations or the Control4 HA Switch/Dimmer drivers. No Control4 or DeviceSide installation is required.
-
-This integration builds on [DeviceSide](https://github.com/DeviceSide/DeviceSide), the upstream project by [jasonmx](https://github.com/jasonmx) and its contributors. Thank you to the DeviceSide contributors for the foundation and design ideas. DeviceSide’s Git history and original MIT copyright notice are preserved. Gesture modules remain independent and can be offered back to DeviceSide later. See [upstream attribution and ancestry](UPSTREAM.md).
-
-## Run alongside DeviceSide
-
-Both integrations can be installed at once. DeviceSide retains its `deviceside` domain and command services; this integration owns `ha_gesture_bridge` controls, events and its catalog. It does not register or remove DeviceSide services, patch DeviceSide, run dimming loops or automatically operate linked loads. They interact only through automations you explicitly configure. Avoid assigning the same gesture/load response in two automations if you want only one action.
+Normalize physical switch, dimmer and remote gestures into one Home Assistant event entity per control. Use the events in Home Assistant automations or with optional Control4 HA Switch/Dimmer drivers.
 
 ## Install
 
@@ -44,9 +38,9 @@ The original switch/input_boolean contract remains **1.0**. Light-linked control
 
 Delivery is live and best effort. Gestures during an outage are not replayed. Missing release reporting cannot be repaired by inventing releases; timeout cleanup clears hold bookkeeping only.
 
-## Automations and DeviceSide
+## Automations
 
-[Examples](docs/automations.md) show double-tap scene handling and separate hold/release automations calling DeviceSide's `raise_brightness`, `lower_brightness` and `stop` for supported targets. DeviceSide remains optional; installing this bridge does not extend its device compatibility. For a light already represented in Control4, the C4 consumer can instead forward through its Button Link connections.
+See [automation examples](docs/automations.md) for double-tap scene handling and hold/release mappings. For a light already represented in Control4, use its Button Link connections.
 
 ## Latency diagnostics
 
@@ -76,6 +70,4 @@ uv pip install --python .venv/bin/python -r requirements-test.txt
 
 HA-only checks need no consumer checkout. To run actual producer publications through C4's Lua consumers, explicitly set `C4_HA_SWITCH_CHECKOUT=/path/to/Control4-HA-Switch` and install LuaJIT and/or Lua. The consumer repository retains its own schema/fixtures, Lua runtime checks and packaging checks.
 
-The original DeviceSide checkout, existing C4 identities and Coordinator family APIs are unchanged. See [contributing](CONTRIBUTING.md) for stable identity and source-adapter rules.
-
-The upstream [DeviceSide audit-code skill](.agents/skills/audit-code/SKILL.md) is included for development reviews.
+See [contributing](CONTRIBUTING.md) for stable identity and source-adapter rules.
