@@ -44,8 +44,7 @@ Validate the same names revision, total and page count on every response, reject
 
 The sensor now publishes the names projection. The old `catalog_entities`, `catalog_revision`, and `catalog_devices_*` attributes have been retired. Use the names pages for display names and areas, the [picker service](#picker-service) for physical-device choices, and native Home Assistant entity state for live load feedback. Keep the configured names-sensor entity ID if an existing picker uses it as a display override.
 
-Update the consolidated Control4 Coordinator and its Switch and Light drivers as part of the Bridge update. In Device Setup, confirm the same physical device can be selected and prepared through the shared picker. The consolidated drivers use native Home Assistant discovery for ordinary devices on installations without the Bridge.
-
+Update the consolidated Control4 Coordinator and its Switch and Light drivers in the same maintenance window as the Bridge. After restarting Home Assistant, open Device Setup and confirm the same physical device can be selected and prepared through the shared picker. The consolidated drivers use native Home Assistant discovery for ordinary devices on installations without the Bridge.
 
 ## Picker service
 
