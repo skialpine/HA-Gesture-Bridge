@@ -7,49 +7,12 @@ The sensor state is the number of catalog rows. Its attributes are:
 | Attribute | Meaning |
 | --- | --- |
 | `catalog_contract_version` | Schema version, currently `1.0`. Consumers should reject unsupported major versions and ignore unfamiliar additive fields. |
-| `catalog_revision` | SHA-256 hash of the canonical row content. Changes only when projected metadata changes. |
-| `catalog_entities` | Preferred device records sorted by exact entity ID. Equivalent ordinary representations are replaced by their most capable entity. |
-| `catalog_names_version` | Additive names-only transport version, currently integer `1`. |
-| `catalog_names_revision` | SHA-256 hash of the names-only rows; unaffected by load state or capabilities. |
-| `catalog_names_total` | Number of names-only rows, equal to the sensor state/full catalog count. |
+| `catalog_names_version` | Names projection format, currently integer `1`. |
+| `catalog_names_revision` | SHA-256 hash of the names projection. |
+| `catalog_names_total` | Number of names rows, equal to the sensor state. |
 | `catalog_names_pages` | Number of byte-bounded names pages (zero for an empty catalog or explicit error). |
 | `catalog_names_page_NNN` | A list of names-only rows for page `001` through `064`; only existing pages are published. |
 | `catalog_names_error` | Optional `record_too_large` or `catalog_limit`; the names projection is unavailable without truncation. |
-
-Each row has the following fields:
-
-| Field | Type and meaning |
-| --- | --- |
-| `entity_id` | Exact HA entity ID; use this identity when making a selection. |
-| `domain` | `switch`, `input_boolean`, `light`, or `event`. |
-| `kind` | `switch`, `dimmer`, or `gesture`. |
-| `friendly_name` | Readable HA name, with registry/device/ID fallback. Names need not be unique. |
-| `area_name` | Entity area name, otherwise device area name, otherwise `null`. |
-| `device_id` | Associated HA registry device ID, or `null`. |
-| `state` | Loads: `on`, `off`, `unknown`, or `unavailable`. Gestures: `ready`, `unknown`, or `unavailable`. |
-| `availability` | `available`, `unavailable`, or `unknown`. Unknown is not evidence of availability. |
-| `available` | `true`, `false`, or `null`, corresponding to the availability enum. |
-| `ready` | Loads use the same nullable status as `available`. Gesture controls use a boolean: at least one input reports ready. |
-| `attributes` | Allowlisted typed capability metadata, described below. |
-| `entity_aliases` | Optional sorted entity IDs replaced by this preferred picker entry. These are selection aliases, not additional controlled loads. |
-| `source_entity_id` | Optional physical relay/light representation used for UI classification; independent of the controlled load. |
-| `is_group` | Optional `true` when actual registry/state data identifies a group. |
-
-Gesture rows additionally contain `bridge_control_id`, `load_entity_id`, and `load_domain`. The latter two are `null` when the control has no valid linked-load snapshot. Multiple controls may link to the same load; identities remain distinct.
-
-## Eligibility and capability projection
-
-Only enabled entities in HA's entity registry are considered. Disabled devices are excluded. Registered `switch` and `input_boolean` entities appear as `switch`. Registered `light` entities appear as `dimmer` only when their advertised `supported_color_modes` explicitly includes a known brightness-capable mode (`brightness`, `color_temp`, `hs`, `xy`, `rgb`, `rgbw`, `rgbww`, or `white`). Other lights remain conservative on/off `switch` choices. A missing or malformed capability does not grant dimming. Valid stored registry capabilities remain useful while a device is unavailable.
-
-Light `attributes` may include `supported_color_modes` (a list of recognized distinct strings) and `supported_features` (a nonnegative integer). Arbitrary source attributes and brightness values are omitted.
-
-Only `event` entities registered by `ha_gesture_bridge` with valid version-1 bridge capability metadata become `gesture` rows. Their `attributes` contain:
-
-- `bridge_contract_version`, `bridge_control_id`, and typed `bridge_buttons` declarations from the gesture contract.
-- `bridge_sources`: source `id`, boolean `ready`, fixed `availability` enum, and optional `button_id`. Error text and source configuration are omitted.
-- `bridge_load`: `null` or a typed linked-load snapshot with exact entity ID, domain, state, boolean availability, and the same light capability projection.
-
-A gesture control may stay HA-available while its upstream sources are lost. The catalog therefore derives readiness from `bridge_sources`. Any ready source makes the control selectable as ready; a ready source with known available status establishes availability. When all reporting sources are unavailable, the row is unavailable. Sources that cannot prove physical availability retain `unknown`, even when their listeners are ready. A native event source can be ready before its first physical click.
 
 ## Preferred device representation
 
@@ -61,9 +24,9 @@ These are discovery decisions only. `source_entity_id` and aliases never invent 
 
 ## Updates and consumer behavior
 
-Entity, device, and area registry updates and relevant state changes refresh the catalog. Refreshing never calls a device service, creates a gesture, or changes an aggregate's event identity. The revision excludes event timestamps, gesture sequences, occurrence IDs, raw source payloads, brightness, and arbitrary attributes. Repeated physical gestures therefore do not churn discovery metadata.
+Entity, device, and area registry updates and relevant state changes refresh the catalog. Refreshing never calls a device service, creates a gesture, or changes an aggregate's event identity. The revision tracks the names projection. On/off changes, brightness feedback and repeated physical gestures leave the sensor publication stable when that projection stays the same.
 
-The live `catalog_entities` list and all names-page attributes are excluded from Recorder history to avoid large attribute records. The sensor count, contract versions, revisions and small names manifest remain recordable. Consumers read the current sensor attributes for discovery.
+Names-page attributes are excluded from Recorder history to avoid large attribute records. The sensor count, contract version, revision and small names manifest remain recordable. Consumers read the current sensor attributes for discovery.
 
 Keep manual exact entity ID entry available alongside a friendly-name picker. Show domain/area/ID where needed to disambiguate names, preserve unavailable existing selections, and refresh options from the catalog rather than silently replacing a selection. Treat capability and availability changes as metadata, never as button presses.
 
@@ -73,11 +36,15 @@ Opt-in [latency acknowledgments](latency.md) additionally expose bounded numeric
 
 ## Bounded names transport
 
-Receivers needing only names/areas should first request the names manifest, then request one `catalog_names_page_NNN` attribute at a time together with the manifest. Each row contains `entity_id`, `domain`, `friendly_name` and nullable `area_name`, plus the optional `entity_aliases`, `source_entity_id` and `is_group` preference fields. Capability and live state payloads are omitted. Names are sorted by exact ID and are not shortened. Each page's compact, ASCII-escaped JSON occupies at most 16 KiB, leaving room for a 32 KiB proxy response envelope. The projection supports at most 10,000 rows, 64 pages and 512 KiB of compact names data; a larger record/projection reports an explicit error and retains the original full catalog.
+Receivers needing only names/areas should first request the names manifest, then request one `catalog_names_page_NNN` attribute at a time together with the manifest. Each row contains `entity_id`, `domain`, `friendly_name` and nullable `area_name`, plus the optional `entity_aliases`, `source_entity_id` and `is_group` preference fields. Capability and live state payloads are omitted. Names are sorted by exact ID and are not shortened. Each page's compact, ASCII-escaped JSON occupies at most 16 KiB, leaving room for a 32 KiB proxy response envelope. The projection supports at most 10,000 rows, 64 pages and 512 KiB of compact names data; a larger record or projection reports an explicit error.
 
 Validate the same names revision, total and page count on every response, reject duplicate/missing IDs, and publish only after all pages have passed validation. A rename or area edit during transfer invalidates the whole enrichment; a load merely turning on/off does not change the names revision. Empty catalogs use total zero and no pages. Errors or incompatible versions leave native discovery usable.
 
-The Control4 consumer releases each completed discovery snapshot before fetching the next page with the additive `HA_RELEASE_ENTITIES` command. Other consumers may continue reading `catalog_entities`. Both representations describe the same preferred choices and leave gesture/load authorization unchanged.
+## Migrating legacy catalog readers
+
+The sensor now publishes the names projection. The old `catalog_entities`, `catalog_revision`, and `catalog_devices_*` attributes have been retired. Use the names pages for display names and areas, the [picker service](#picker-service) for physical-device choices, and native Home Assistant entity state for live load feedback. Keep the configured names-sensor entity ID if an existing picker uses it as a display override.
+
+Update the consolidated Control4 Coordinator and its Switch and Light drivers as part of the Bridge update. In Device Setup, confirm the same physical device can be selected and prepared through the shared picker. The consolidated drivers use native Home Assistant discovery for ordinary devices on installations without the Bridge.
 
 
 ## Picker service

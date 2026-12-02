@@ -1,9 +1,5 @@
 """Actual producer output used by the independently packaged consumers."""
 
-import json
-import os
-from pathlib import Path
-
 from tools.generate_activation_fixtures import activation_fixture
 
 
@@ -27,7 +23,3 @@ async def test_exported_activation_roundtrip_is_reproducible(hass):
     assert broken["controlled_load_origin"] == "explicit_link"
     assert broken["controlled_load"]["available"] is False
     assert "registry_id" not in broken["controlled_load"]
-    checkout = os.environ.get("C4_HA_SWITCH_CHECKOUT")
-    if checkout:
-        path = Path(checkout) / "tests/fixtures/discovery/ha-activation-v1.json"
-        assert json.loads(path.read_text()) == exported

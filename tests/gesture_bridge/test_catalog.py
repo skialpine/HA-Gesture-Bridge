@@ -58,7 +58,7 @@ async def test_empty_installation_has_stable_catalog_without_controls(hass):
     assert catalog_entry.config_entry_id == entry.entry_id
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(sensor.entity_id).attributes["catalog_revision"] == sensor.attributes["catalog_revision"]
+    assert hass.states.get(sensor.entity_id).attributes["catalog_names_revision"] == sensor.attributes["catalog_names_revision"]
 
 
 async def test_catalog_only_admits_registered_eligible_capabilities(hass):
@@ -92,25 +92,25 @@ async def test_registry_area_and_names_update_revision_without_controlling_anyth
     item = register(hass, "switch", "load", original_name="Original Name")
     hass.states.async_set(item.entity_id, "off")
     component, catalog = await add_catalog(hass)
-    first = catalog.extra_state_attributes["catalog_revision"]
+    first = catalog.extra_state_attributes["catalog_names_revision"]
     area = ar.async_get(hass).async_create("Office")
     er.async_get(hass).async_update_entity(item.entity_id, area_id=area.id, name="Updated Name")
     await hass.async_block_till_done()
-    row = catalog.extra_state_attributes["catalog_entities"][0]
+    row = catalog.extra_state_attributes["catalog_names_page_001"][0]
     assert row["friendly_name"] == "Updated Name" and row["area_name"] == "Office"
-    assert catalog.extra_state_attributes["catalog_revision"] != first
+    assert catalog.extra_state_attributes["catalog_names_revision"] != first
     assert hass.states.get(item.entity_id).state == "off"
     detached = catalog.extra_state_attributes
-    detached["catalog_entities"][0]["friendly_name"] = "Changed copy"
-    assert catalog.extra_state_attributes["catalog_entities"][0]["friendly_name"] == "Updated Name"
+    detached["catalog_names_page_001"][0]["friendly_name"] = "Changed copy"
+    assert catalog.extra_state_attributes["catalog_names_page_001"][0]["friendly_name"] == "Updated Name"
     er.async_get(hass).async_remove(item.entity_id)
     await hass.async_block_till_done()
     assert catalog.native_value == 0
     await component.async_remove_entity(catalog.entity_id)
-    revision = catalog.extra_state_attributes["catalog_revision"]
+    revision = catalog.extra_state_attributes["catalog_names_revision"]
     register(hass, "switch", "after_removal")
     await hass.async_block_till_done()
-    assert catalog.extra_state_attributes["catalog_revision"] == revision
+    assert catalog.extra_state_attributes["catalog_names_revision"] == revision
 
 
 async def test_bridge_row_projects_capabilities_and_source_readiness_not_event_timestamp(hass):
@@ -119,7 +119,7 @@ async def test_bridge_row_projects_capabilities_and_source_readiness_not_event_t
     hass.states.async_set(item.entity_id, "2026-11-14T20:00:00+00:00", attrs)
     _, catalog = await add_catalog(hass)
     first = catalog.extra_state_attributes
-    row = first["catalog_entities"][0]
+    row = build_catalog(hass)[0]
     assert row["state"] == "ready" and row["availability"] == "available" and row["ready"] is True
     assert row["bridge_control_id"] == "office-control"
     assert row["attributes"]["bridge_source_device_id"] == "physical-source-device"
@@ -129,25 +129,25 @@ async def test_bridge_row_projects_capabilities_and_source_readiness_not_event_t
     attrs.update(gesture_sequence=2, gesture_event_id="another-occurrence")
     hass.states.async_set(item.entity_id, "2026-11-14T20:00:01+00:00", attrs)
     await hass.async_block_till_done()
-    assert catalog.extra_state_attributes["catalog_revision"] == first["catalog_revision"]
+    assert catalog.extra_state_attributes["catalog_names_revision"] == first["catalog_names_revision"]
     # Aggregate availability can remain true while an upstream source is lost.
     attrs = deepcopy(attrs)
     attrs["bridge_sources"][0].update(ready=False, availability="unavailable")
     hass.states.async_set(item.entity_id, "2026-11-14T20:00:01+00:00", attrs)
     await hass.async_block_till_done()
-    row = catalog.extra_state_attributes["catalog_entities"][0]
+    row = build_catalog(hass)[0]
     assert row["state"] == row["availability"] == "unavailable" and row["ready"] is False
     # Native event entities are ready before their first physical event.
     attrs = deepcopy(attrs)
     attrs["bridge_sources"][0].update(ready=True, availability="available")
     hass.states.async_set(item.entity_id, "unknown", attrs)
     await hass.async_block_till_done()
-    assert catalog.extra_state_attributes["catalog_entities"][0]["state"] == "ready"
+    assert build_catalog(hass)[0]["state"] == "ready"
     # Stale source metadata cannot override the aggregate itself going offline.
     for value, extra in (("unavailable", {}), ("unknown", {"restored": True})):
         hass.states.async_set(item.entity_id, value, attrs | extra)
         await hass.async_block_till_done()
-        row = catalog.extra_state_attributes["catalog_entities"][0]
+        row = build_catalog(hass)[0]
         assert row["state"] == row["availability"] == "unavailable" and row["ready"] is False
 
 
@@ -209,10 +209,8 @@ async def test_linked_feedback_keeps_catalog_names_and_aliases(hass, monkeypatch
     hass.states.async_set(event.entity_id, "unknown", updated)
     await hass.async_block_till_done()
     after = catalog.extra_state_attributes
-    assert after["catalog_revision"] != before["catalog_revision"]
-    assert after["catalog_names_revision"] == before["catalog_names_revision"]
-    assert after["catalog_entities"][0]["entity_aliases"] == [load.entity_id]
-    assert after["catalog_entities"][0]["attributes"]["bridge_load"]["state"] == "off"
+    assert after == before
+    assert after["catalog_names_page_001"][0]["entity_aliases"] == [load.entity_id]
     rebuild.assert_not_called()
 
 
@@ -233,7 +231,7 @@ async def test_load_metadata_churn_does_not_rebuild_catalog_or_emit_gestures(has
     await hass.async_block_till_done()
     _, catalog = await add_catalog(hass)
     before = catalog.extra_state_attributes
-    load = next(row for row in before["catalog_entities"] if row["entity_id"] == item.entity_id)
+    load = next(row for row in build_catalog(hass) if row["entity_id"] == item.entity_id)
     assert load["attributes"]["supported_features"] == 32
     rebuild = Mock(wraps=build_catalog)
     monkeypatch.setattr(sensor_module, "build_catalog", rebuild)
@@ -247,7 +245,7 @@ async def test_load_metadata_churn_does_not_rebuild_catalog_or_emit_gestures(has
     hass.states.async_set(item.entity_id, "on", {"brightness": 230, "last_seen": "later", "private": "hidden"})
     hass.states.async_set("sensor.unrelated", "31")
     await hass.async_block_till_done()
-    assert catalog.extra_state_attributes["catalog_revision"] == before["catalog_revision"]
+    assert catalog.extra_state_attributes["catalog_names_revision"] == before["catalog_names_revision"]
     rebuild.assert_not_called()
     current = hass.states.get(aggregate.entity_id)
     assert current.attributes["bridge_update_kind"] == "snapshot"
@@ -258,7 +256,7 @@ async def test_load_metadata_churn_does_not_rebuild_catalog_or_emit_gestures(has
     # A real catalog refresh changes metadata without creating a new occurrence.
     er.async_get(hass).async_update_entity(item.entity_id, name="Updated Light")
     await hass.async_block_till_done()
-    assert catalog.extra_state_attributes["catalog_revision"] != before["catalog_revision"]
+    assert catalog.extra_state_attributes["catalog_names_revision"] != before["catalog_names_revision"]
     assert rebuild.called
     current = hass.states.get(aggregate.entity_id)
     assert current.state == first.state
@@ -269,41 +267,42 @@ async def test_load_metadata_churn_does_not_rebuild_catalog_or_emit_gestures(has
 async def test_irrelevant_entity_registry_edit_does_not_rebuild_catalog(hass, monkeypatch):
     unrelated = register(hass, "sensor", "unrelated_temperature")
     _, catalog = await add_catalog(hass)
-    before = catalog.extra_state_attributes["catalog_revision"]
+    before = catalog.extra_state_attributes["catalog_names_revision"]
     rebuild = Mock(wraps=build_catalog)
     monkeypatch.setattr(sensor_module, "build_catalog", rebuild)
     er.async_get(hass).async_update_entity(unrelated.entity_id, name="Renamed Temperature")
     await hass.async_block_till_done()
     rebuild.assert_not_called()
-    assert catalog.extra_state_attributes["catalog_revision"] == before
+    assert catalog.extra_state_attributes["catalog_names_revision"] == before
 
 
 async def test_state_filter_preserves_names_capabilities_availability_and_removal(hass):
     item = register(hass, "light", "changing")
     hass.states.async_set(item.entity_id, "on", {"supported_color_modes": ["brightness"]})
     _, catalog = await add_catalog(hass)
-    assert catalog.extra_state_attributes["catalog_entities"][0]["kind"] == "dimmer"
+    assert build_catalog(hass)[0]["kind"] == "dimmer"
     hass.states.async_set(item.entity_id, "off", {
         "friendly_name": "Renamed Light", "supported_color_modes": ["onoff"], "supported_features": 32,
     })
     await hass.async_block_till_done()
-    row = catalog.extra_state_attributes["catalog_entities"][0]
+    row = build_catalog(hass)[0]
     assert row["friendly_name"] == "Renamed Light"
+    assert catalog.extra_state_attributes["catalog_names_page_001"][0]["friendly_name"] == "Renamed Light"
     assert row["kind"] == "switch" and row["state"] == "off"
     assert row["attributes"] == {"supported_color_modes": ["onoff"], "supported_features": 32}
     for value, attrs, availability in (("unknown", {}, "unknown"), ("unknown", {"restored": True}, "unavailable"),
                                        ("on", {}, "available")):
         hass.states.async_set(item.entity_id, value, attrs)
         await hass.async_block_till_done()
-        assert catalog.extra_state_attributes["catalog_entities"][0]["availability"] == availability
+        assert build_catalog(hass)[0]["availability"] == availability
     hass.states.async_remove(item.entity_id)
     await hass.async_block_till_done()
-    row = catalog.extra_state_attributes["catalog_entities"][0]
+    row = build_catalog(hass)[0]
     assert row["state"] == row["availability"] == "unknown" and row["available"] is None
 
 
-async def test_catalog_rows_remain_live_but_are_excluded_by_actual_recorder_encoder(hass, caplog):
-    for index in range(100):
+async def test_names_pages_are_excluded_by_actual_recorder_encoder(hass, caplog):
+    for index in range(250):
         item = register(hass, "switch", f"load_{index}")
         hass.states.async_set(item.entity_id, "off", {"friendly_name": f"Room {index} Switch"})
     await hass.async_block_till_done()
@@ -312,8 +311,9 @@ async def test_catalog_rows_remain_live_but_are_excluded_by_actual_recorder_enco
     _, catalog = await add_catalog(hass)
     remove()
     state = hass.states.get(catalog.entity_id)
-    assert state.state == "100"
-    assert len(state.attributes["catalog_entities"]) == 100
+    assert state.state == "250"
+    assert "catalog_entities" not in state.attributes
+    assert not any(key.startswith("catalog_devices_") for key in state.attributes)
     assert len(json.dumps(dict(state.attributes)).encode()) > MAX_STATE_ATTRS_BYTES
     change = next(event for event in changes if event.data["entity_id"] == catalog.entity_id)
     with caplog.at_level(logging.WARNING, logger="homeassistant.components.recorder.db_schema"):
@@ -322,19 +322,19 @@ async def test_catalog_rows_remain_live_but_are_excluded_by_actual_recorder_enco
     assert 0 < len(encoded) < MAX_STATE_ATTRS_BYTES
     assert "catalog_entities" not in recorded
     assert not any(key.startswith("catalog_names_page_") for key in recorded)
-    assert recorded["catalog_names_total"] == 100
-    assert recorded["catalog_revision"] == state.attributes["catalog_revision"]
+    assert recorded["catalog_names_total"] == 250
+    assert recorded["catalog_names_revision"] == state.attributes["catalog_names_revision"]
     assert recorded["catalog_contract_version"] == "1.0"
     assert "exceed maximum size" not in caplog.text
 
 
-async def test_names_projection_is_paged_without_changing_full_catalog_or_authority(hass):
+async def test_names_projection_is_paged_and_stable_across_on_off_feedback(hass, monkeypatch):
     for index in range(1400):
         item = register(hass, "switch", f"bounded_catalog_{index:04d}")
         hass.states.async_set(item.entity_id, "off", {"friendly_name": f"Fixture Room {index:04d} Switch"})
     _, catalog = await add_catalog(hass)
     attrs = catalog.extra_state_attributes
-    assert len(attrs["catalog_entities"]) == attrs["catalog_names_total"] == 1400
+    assert catalog.native_value == attrs["catalog_names_total"] == 1400
     assert attrs["catalog_names_version"] == 1 and attrs["catalog_names_pages"] > 8
     projected = []
     for index in range(1, attrs["catalog_names_pages"] + 1):
@@ -342,15 +342,17 @@ async def test_names_projection_is_paged_without_changing_full_catalog_or_author
         assert len(json.dumps(page, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()) <= 16384
         assert all(set(row) == {"entity_id", "domain", "friendly_name", "area_name"} for row in page)
         projected.extend(page)
-    assert [row["entity_id"] for row in projected] == [row["entity_id"] for row in attrs["catalog_entities"]]
-    first_names, first_full = attrs["catalog_names_revision"], attrs["catalog_revision"]
+    assert [row["entity_id"] for row in projected] == [f"switch.bounded_catalog_{index:04d}" for index in range(1400)]
+    original_state = hass.states.get(catalog.entity_id)
+    write_state = Mock(wraps=catalog.async_write_ha_state)
+    monkeypatch.setattr(catalog, "async_write_ha_state", write_state)
     hass.states.async_set("switch.bounded_catalog_0000", "on", {"friendly_name": "Fixture Room 0000 Switch"})
     await hass.async_block_till_done()
-    assert catalog.extra_state_attributes["catalog_names_revision"] == first_names
-    assert catalog.extra_state_attributes["catalog_revision"] != first_full
+    assert hass.states.get(catalog.entity_id) is original_state
+    write_state.assert_not_called()
     hass.states.async_set("switch.bounded_catalog_0000", "on", {"friendly_name": "Renamed Fixture"})
     await hass.async_block_till_done()
-    assert catalog.extra_state_attributes["catalog_names_revision"] != first_names
+    assert catalog.extra_state_attributes["catalog_names_revision"] != attrs["catalog_names_revision"]
 
 
 def test_unrepresentable_names_projection_reports_error_instead_of_truncation():
@@ -498,14 +500,14 @@ async def test_changing_physical_source_rebuilds_preference_and_names_revision(h
     bridge = control(hass, "gesture_control", source_device_id=devices[0].id)
     await hass.async_block_till_done()
     before = hass.states.get("sensor.ha_gesture_bridge_catalog").attributes
-    old = next(row for row in before["catalog_entities"] if row["entity_id"] == bridge.entity_id)
+    old = next(row for row in before["catalog_names_page_001"] if row["entity_id"] == bridge.entity_id)
     assert old["entity_aliases"] == [relays[0].entity_id]
     current = hass.states.get(bridge.entity_id)
     hass.states.async_set(bridge.entity_id, current.state,
         dict(current.attributes) | {"bridge_source_device_id": devices[1].id})
     await hass.async_block_till_done()
     after = hass.states.get("sensor.ha_gesture_bridge_catalog").attributes
-    changed = next(row for row in after["catalog_entities"] if row["entity_id"] == bridge.entity_id)
+    changed = next(row for row in after["catalog_names_page_001"] if row["entity_id"] == bridge.entity_id)
     assert changed["entity_aliases"] == [relays[1].entity_id]
     assert before["catalog_names_revision"] != after["catalog_names_revision"]
-    assert any(row["entity_id"] == relays[0].entity_id for row in after["catalog_entities"])
+    assert any(row["entity_id"] == relays[0].entity_id for row in after["catalog_names_page_001"])

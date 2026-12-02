@@ -348,42 +348,27 @@ class GestureCatalogSensor(SensorEntity):
     _attr_unique_id = CATALOG_UNIQUE_ID
     _attr_should_poll = False
     _attr_icon = "mdi:format-list-bulleted"
-    _unrecorded_attributes = frozenset({"catalog_entities", *(names_page_key(index) for index in range(1, NAMES_MAX_PAGES + 1)),
-        *(f"catalog_devices_page_{index:03d}" for index in range(1, NAMES_MAX_PAGES + 1))})
+    _unrecorded_attributes = frozenset(names_page_key(index) for index in range(1, NAMES_MAX_PAGES + 1))
 
     def __init__(self) -> None:
-        self._rows: list[dict[str, Any]] = []
-        self._revision = ""
         self._names: dict[str, Any] = {}
-        self._devices: dict[str, Any] = {}
 
     @property
     def native_value(self) -> int:
-        return len(self._rows)
+        return self._names.get("catalog_names_total", 0)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"catalog_contract_version": CATALOG_VERSION, "catalog_revision": self._revision,
-                "catalog_entities": deepcopy(self._rows), **deepcopy(self._names), **deepcopy(self._devices)}
+        return {"catalog_contract_version": CATALOG_VERSION, **deepcopy(self._names)}
 
     @callback
     def _refresh(self, *, write: bool = True) -> None:
-        from .device_catalog import device_choices
-        choices = device_choices(self.hass)
-        devices = paged_attributes(choices, "catalog_devices")
-        rows = build_catalog(self.hass)
-        revision = self._row_revision(rows)
-        if revision == self._revision and devices == self._devices:
+        names = names_attributes(build_catalog(self.hass))
+        if names["catalog_names_revision"] == self._names.get("catalog_names_revision"):
             return
-        self._rows, self._revision = rows, revision
-        self._names = names_attributes(rows)
-        self._devices = devices
+        self._names = names
         if write:
             self.async_write_ha_state()
-
-    @staticmethod
-    def _row_revision(rows):
-        return sha256(json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
 
     @callback
     def _registry_changed(self, event: Event) -> None:
@@ -413,13 +398,6 @@ class GestureCatalogSensor(SensorEntity):
                 previous["state"] = current["state"]
                 if before == after:
                     # Ordinary feedback leaves chosen representations and names intact.
-                    for row in self._rows:
-                        if row["entity_id"] == entity_id:
-                            live = row["attributes"]["bridge_load"] if entry.domain == "event" else row
-                            live["state"] = current["state"]
-                            self._revision = self._row_revision(self._rows)
-                            self.async_write_ha_state()
-                            break
                     return
         self._refresh()
 

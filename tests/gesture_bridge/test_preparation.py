@@ -52,7 +52,7 @@ async def test_catalog_is_read_only_and_retains_distinct_endpoints(hass, monkeyp
     assert not entry.subentries and forbidden.await_count == 0
     await hass.async_block_till_done()
     attrs = hass.states.get("sensor.ha_gesture_bridge_catalog").attributes
-    assert attrs["catalog_devices_total"] == 3 and attrs["catalog_devices_pages"] == 1
+    assert not any(key.startswith("catalog_devices_") for key in attrs)
 
 
 async def test_first_use_concurrency_restart_and_pinned_missing_native_state(hass, monkeypatch):

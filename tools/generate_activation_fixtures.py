@@ -124,18 +124,11 @@ async def activation_fixture(hass):
             if attrs.get("gesture_occurred_at"):
                 attrs["gesture_occurred_at"] = "2026-11-16T12:00:01.000+00:00"
                 state["state"] = attrs["gesture_occurred_at"]
-            for prefix in ("catalog_names", "catalog_devices"):
-                if prefix + "_pages" in attrs:
-                    if prefix == "catalog_devices":
-                        for index in range(1, attrs[prefix + "_pages"] + 1):
-                            attrs[f"{prefix}_page_{index:03d}"].sort(key=lambda row: row["choice_id"])
-                    rows = [row for index in range(1, attrs[prefix + "_pages"] + 1)
-                            for row in attrs[f"{prefix}_page_{index:03d}"]]
-                    canonical = json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-                    attrs[prefix + "_revision"] = sha256(canonical.encode()).hexdigest()
-            if "catalog_entities" in attrs:
-                raw = json.dumps(attrs["catalog_entities"], sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-                attrs["catalog_revision"] = sha256(raw.encode()).hexdigest()
+            if "catalog_names_pages" in attrs:
+                rows = [row for index in range(1, attrs["catalog_names_pages"] + 1)
+                        for row in attrs[f"catalog_names_page_{index:03d}"]]
+                canonical = json.dumps(rows, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+                attrs["catalog_names_revision"] = sha256(canonical.encode()).hexdigest()
         return values
 
     gesture = portable([gesture])[0]
