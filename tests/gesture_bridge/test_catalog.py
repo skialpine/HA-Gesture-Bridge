@@ -51,7 +51,7 @@ async def test_empty_installation_has_stable_catalog_without_controls(hass):
     entry = result["result"]
     sensor = hass.states.get("sensor.ha_gesture_bridge_catalog")
     assert sensor is not None and sensor.state == "0"
-    assert sensor.attributes["catalog_contract_version"] == "1.0"
+    assert sensor.attributes["catalog_contract_version"] == "2.0"
     registry = er.async_get(hass)
     catalog_entry = registry.async_get(sensor.entity_id)
     assert catalog_entry.unique_id == "ha_gesture_bridge_catalog"
@@ -324,7 +324,7 @@ async def test_names_pages_are_excluded_by_actual_recorder_encoder(hass, caplog)
     assert not any(key.startswith("catalog_names_page_") for key in recorded)
     assert recorded["catalog_names_total"] == 250
     assert recorded["catalog_names_revision"] == state.attributes["catalog_names_revision"]
-    assert recorded["catalog_contract_version"] == "1.0"
+    assert recorded["catalog_contract_version"] == "2.0"
     assert "exceed maximum size" not in caplog.text
 
 

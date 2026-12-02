@@ -6,7 +6,7 @@ The sensor state is the number of catalog rows. Its attributes are:
 
 | Attribute | Meaning |
 | --- | --- |
-| `catalog_contract_version` | Schema version, currently `1.0`. Consumers should reject unsupported major versions and ignore unfamiliar additive fields. |
+| `catalog_contract_version` | Schema version, currently `2.0`. Consumers should reject unsupported major versions and ignore unfamiliar additive fields. |
 | `catalog_names_version` | Names projection format, currently integer `1`. |
 | `catalog_names_revision` | SHA-256 hash of the names projection. |
 | `catalog_names_total` | Number of names rows, equal to the sensor state. |
@@ -44,7 +44,7 @@ Validate the same names revision, total and page count on every response, reject
 
 The sensor now publishes the names projection. The old `catalog_entities`, `catalog_revision`, and `catalog_devices_*` attributes have been retired. Use the names pages for display names and areas, the [picker service](#picker-service) for physical-device choices, and native Home Assistant entity state for live load feedback. Keep the configured names-sensor entity ID if an existing picker uses it as a display override.
 
-Update the consolidated Control4 Coordinator and its Switch and Light drivers in the same maintenance window as the Bridge. After restarting Home Assistant, open Device Setup and confirm the same physical device can be selected and prepared through the shared picker. The consolidated drivers use native Home Assistant discovery for ordinary devices on installations without the Bridge.
+Update the consolidated Control4 Coordinator and its Switch and Light drivers in the same maintenance window as the Bridge. The updated Coordinator requires catalog schema `2.x` for names-sensor overrides. If you maintain a custom names sensor, update it to publish `catalog_contract_version: "2.0"` with the existing version `1` names pages. After restarting Home Assistant, open Device Setup and confirm the same physical device can be selected and prepared through the shared picker. The consolidated drivers use native Home Assistant discovery for ordinary devices on installations without the Bridge.
 
 ## Picker service
 

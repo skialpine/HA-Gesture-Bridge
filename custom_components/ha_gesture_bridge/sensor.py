@@ -14,7 +14,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 
 from .config import DOMAIN, Gesture, IDENTITY, KEY
 
-CATALOG_VERSION = "1.0"
+CATALOG_VERSION = "2.0"
 CATALOG_UNIQUE_ID = "ha_gesture_bridge_catalog"
 NAMES_PAGE_BYTES = 16384
 NAMES_MAX_BYTES = 524288
