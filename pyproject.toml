@@ -1,4 +1,4 @@
-# DeviceSide-derived project layout; integration version lives in manifest.json.
+# The integration version lives in manifest.json.
 [project]
 name = "ha-gesture-bridge"
 version = "0"

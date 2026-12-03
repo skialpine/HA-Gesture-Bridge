@@ -6,6 +6,4 @@ Preserve control, button, gesture and entity registry identities across labels, 
 
 Tests distinguish fixture coverage from physical hardware qualification. Add a real-device evidence record before claiming a model verified. Source payloads, identifiers and credentials must not appear in exported diagnostics.
 
-This repo derives from DeviceSide; retain MIT attribution and document reusable source/lifecycle helpers so a later upstream addition remains possible. See UPSTREAM.md.
-
 Run `uv venv --python 3.14 .venv`, `uv pip install --python .venv/bin/python -r requirements-test.txt`, and `.venv/bin/python -m pytest`. Set C4_HA_SWITCH_CHECKOUT only when explicitly running the optional consumer boundary tests.
